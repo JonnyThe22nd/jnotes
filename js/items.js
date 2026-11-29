@@ -1,5 +1,5 @@
 // Objekte auf Seiten und Whiteboards: Geometrie, Zeichnen, Treffer, Transformationen, Formerkennung.
-import { getStroke } from '../vendor/perfect-freehand.mjs';
+import { getStroke } from '../vendor/perfect-freehand.js';
 import { imageNow } from './store.js';
 import { uid } from './util.js';
 
