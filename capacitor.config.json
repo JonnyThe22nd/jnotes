@@ -1,0 +1,8 @@
+{
+  "appId": "com.jonnythe22nd.jnotes",
+  "appName": "jnotes",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

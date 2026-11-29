@@ -1,0 +1,67 @@
+name: Android-APK bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Web-App in Android-Projekt kopieren
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Eigenen Signaturschlüssel laden (falls als Secret hinterlegt)
+        env:
+          KS: ${{ secrets.JNOTES_KEYSTORE_BASE64 }}
+        if: env.KS != ''
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "JNOTES_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "JNOTES_KEYSTORE_PASSWORD=${{ secrets.JNOTES_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "JNOTES_KEY_ALIAS=${{ secrets.JNOTES_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "JNOTES_KEY_PASSWORD=${{ secrets.JNOTES_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: APK bauen
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/jnotes.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jnotes-apk
+          path: jnotes.apk
+
+      - name: Als Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" jnotes.apk \
+            --title "jnotes $TAG" \
+            --notes "Android-App, gebaut aus ${GITHUB_SHA::7}. Auf dem Handy jnotes.apk herunterladen und öffnen." \
+            --latest

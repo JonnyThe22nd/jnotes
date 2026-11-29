@@ -173,7 +173,14 @@ const color={pen:INKS[0],hl:HLS[0],tx:INKS[0]},size={pen:1,hl:1,er:1,tx:1};
 const undo={},redo={};
 let db=null,uid=null,dl=null;
 const standalone=!window.claude;
+const cap=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 if(standalone)dl={save:({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return Promise.resolve({status:'saved'})}};
+if(cap){const P=window.Capacitor.Plugins;dl={save:async({filename,data})=>{
+  const blob=data instanceof Blob?data:new Blob([data]);
+  const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+  const w=await P.Filesystem.writeFile({path:filename,data:b64,directory:'CACHE'});
+  try{await P.Share.share({title:filename,dialogTitle:'Speichern oder teilen',files:[w.uri]})}catch(e){if(/cancel/i.test(String(e&&e.message)))return{status:'cancelled'};throw e}
+  return{status:'saved'}}}}
 
 /* ---------- storage ---------- */
 const col=()=>db.collection('data/users/'+uid);
@@ -500,7 +507,9 @@ async function savePng(){
 let jsp=null;
 function loadJsPDF(){
   if(jsp)return jsp;
-  jsp=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=()=>window.jspdf?res(window.jspdf.jsPDF):rej();s.onerror=()=>{jsp=null;rej()};document.head.appendChild(s)});
+  const srcs=['vendor/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+  const load=i=>new Promise((res,rej)=>{if(i>=srcs.length)return rej();const s=document.createElement('script');s.src=srcs[i];s.onload=()=>window.jspdf?res(window.jspdf.jsPDF):load(i+1).then(res,rej);s.onerror=()=>{s.remove();load(i+1).then(res,rej)};document.head.appendChild(s)});
+  jsp=load(0).catch(e=>{jsp=null;throw e});
   return jsp;
 }
 async function savePdf(){
@@ -560,7 +569,10 @@ S=LS.get('index');
 if(!S||!Array.isArray(S.books)){S=sample();for(const b of S.books)for(const id of b.pages)LS.set('p_'+id,pages[id]);LS.set('index',S)}
 renderLib();setStatus('Auf diesem Gerät gespeichert');
 connect();
-if(standalone&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(standalone&&!cap&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(cap&&window.Capacitor.Plugins.App){const A=window.Capacitor.Plugins.App;
+  A.addListener('backButton',()=>{if(!M.hidden)closeM();else if(ta.dataset.open)commitText();else if(cur)closeBook();else A.exitApp()});
+  A.addListener('pause',flush)}
 }
 </script>
 </body>
