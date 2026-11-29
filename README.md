@@ -1,74 +1,102 @@
 # jnotes
 
-Handschriftliche Notizbücher im Browser – inspiriert von GoodNotes. Läuft auf iPad, Handy und Computer, ohne Installation und ohne Build-Schritt.
+Handschriftliche Notizen nach dem Vorbild von GoodNotes – als Web-App und als Android-App. Kein Konto, kein Server: Alles bleibt auf dem Gerät.
 
-## Funktionen
+## Whiteboard (Freeform)
 
-- **Bibliothek** mit Notizbüchern: Name, Umschlagfarbe und Papier (blanko, liniert, kariert, gepunktet)
-- **Stift** mit Druckstärke (Apple Pencil / Tablet-Stift), **Textmarker** (liegt immer unter der Schrift), **Radierer** (ganze Striche, auch über die Radiertaste am Stift), **Text** (antippen zum Bearbeiten)
-- Fünf Farben pro Werkzeug, eigene Farbe, drei Strichstärken
-- Seiten hinzufügen, löschen, blättern, Seitenübersicht; Papier pro Seite änderbar
-- Rückgängig / Wiederholen (auch Strg/⌘ + Z), Pfeiltasten zum Blättern
-- **Handballen-Schutz:** Sobald ein Stift erkannt wird, zeichnen Finger nicht mehr (umschaltbar unter „Mehr“)
-- **Export:** Seite als PNG, ganzes Notizbuch als PDF (A4)
-- Installierbar als App (PWA) und offline nutzbar
+Die unendliche Fläche für Mindmaps, Diagramme und Brainstorming:
 
-## Starten
+- **Unendlich in alle Richtungen**, Zoom von 5 % bis 400 %
+- **Punktraster, das mitzoomt** – beim Herauszoomen blenden feinere Punktlagen weich aus (alternativ Raster, Linien oder leer)
+- **Minikarte** unten rechts mit Ausschnittsrahmen: antippen oder ziehen springt dorthin
+- **Zoomanzeige** mit „Alles anzeigen“, 100 %, Vergrößern/Verkleinern
+- **Vorlagen**: Mindmap, Kanban, SWOT, Meeting-Notizen, Retrospektive, Flussdiagramm – beim Anlegen oder später über „+ → Vorlage einfügen“
+- **Formen mit Beschriftung** und **Verbinder**, die an Formkanten einrasten (Seitenmitten rasten zusätzlich ein) und beim Verschieben mitwandern – gerade, gebogen oder im Winkel, mit oder ohne Pfeilspitzen, gestrichelt
+- **Haftnotizen** in sechs Farben; die Schrift passt sich automatisch an
+- **Notizbuch in Whiteboard umwandeln**: alle Seiten landen nebeneinander auf einer Fläche
 
-Alles steckt in `index.html` – einfach im Browser öffnen. Für Installation und Offline-Betrieb über HTTPS ausliefern, z. B. mit **GitHub Pages**:
+## Werkzeuge
 
-1. Repo → *Settings* → *Pages*
-2. *Source:* „Deploy from a branch“, Branch `main`, Ordner `/ (root)`
-3. Nach kurzer Zeit läuft die App unter `https://<benutzer>.github.io/jnotes/`
+| Werkzeug | Was es kann |
+| --- | --- |
+| Lasso | Umkreisen oder antippen; verschieben, skalieren, drehen (rastet in 15°-Schritten), Farbe, Füllung, Ausschneiden, Kopieren, Duplizieren, Ebenen, als Element speichern, als Bild teilen. Endpunkte von Verbindern lassen sich neu andocken. Ausgewählten Text erneut antippen = bearbeiten |
+| Stift | Füller, Kugelschreiber, Pinsel – mit Druckstärke (Stylus) oder simuliertem Druck (Finger/Maus) |
+| Bleistift | mit Papierkörnung |
+| Textmarker | liegt optisch unter der Schrift; „Gerade Linie“ oder Halten macht den Strich gerade |
+| Radierer | ganzer Strich, teilweise (pixelgenau) oder nur Textmarker; Radiertaste am Stift wird erkannt |
+| Formen | Rechteck, abgerundet, Ellipse, Dreieck, Raute, Sechseck, Parallelogramm, Stern, Linie, Pfeil; ohne/helle/volle Füllung |
+| Formerkennung | Mit dem Stift zeichnen und am Ende kurz halten: Linie, Rechteck (auch gedreht), Dreieck, Vieleck oder Ellipse |
+| Wegkritzeln | Hin und her über Geschriebenes kritzeln löscht es |
+| Verbinder | von Form zu Form ziehen |
+| Text | Sans, Serif, Mono, Handschrift; vier Größen, fett, Farben |
+| Haftnotiz | antippen, losschreiben |
+| Tape | verdeckt Inhalte zum Lernen; antippen deckt auf/zu, „Alle aufdecken/verdecken“ |
+| Laserpointer | Spur oder Punkt, wird nicht gespeichert |
+| Bild | aus Dateien oder Kamera, auch per Einfügen aus der Zwischenablage |
+| Elemente | mitgelieferte Sticker und eigene, aus Lasso-Auswahlen gespeicherte Elemente |
+| Pipette | übernimmt jede Farbe von der Fläche |
 
-Auf dem iPad in Safari: *Teilen* → *Zum Home-Bildschirm*.
+**Gesten:** Zwei Finger verschieben und zoomen · Zwei-Finger-Tipp = Rückgängig · Drei-Finger-Tipp = Wiederholen. Sobald ein Stift erkannt wird, zeichnen Finger nicht mehr (Handballen-Schutz, abschaltbar).
 
-Lokal testen:
+**Tastatur:** Strg+Z/Y, Strg+C/X/V/D, Strg+A, Entf, Pfeiltasten (verschieben bzw. blättern), Strg+Mausrad (Zoom), Leertaste+Ziehen (verschieben), Strg+0 (einpassen), V P B H E S C T N K L (Werkzeuge).
 
-```sh
-python3 -m http.server 8000
-# dann http://localhost:8000 öffnen
-```
+## Notizbücher
+
+- Seiten fortlaufend untereinander (oder nebeneinander), mit Pinch-Zoom
+- Papiervorlagen: Blanko, Liniert, Eng liniert, Kariert, Fein kariert, Punktiert, Cornell, To-do, Wochenplan, Notenlinien
+- Papierfarben: Weiß, Creme, Gelb, Grau, Blau, Dunkel · Formate: A4 hoch, A4 quer, Quadrat
+- Seitenübersicht mit Vorschaubildern: springen, duplizieren, umsortieren, Papier ändern, löschen
+- Lesezeichen mit eigenem Titel
+- **PDF importieren** und beschriften (als neues Notizbuch oder an ein bestehendes anhängen)
+
+## Bibliothek
+
+Ordner (auch verschachtelt, farbig), Favoriten, Filter (Notizbücher/Whiteboards), Sortierung, Suche in Namen **und Inhalten** (Text, Haftnotizen, Formbeschriftungen), Duplizieren, Verschieben, Umschläge.
+
+## Export und Sicherung
+
+- PDF (ganzes Notizbuch oder Whiteboard), PNG (Seite, Whiteboard, Auswahl)
+- **Sicherung**: Einstellungen → „Sicherung erstellen“ speichert alles (inkl. Bilder und Elemente) als eine JSON-Datei; „Sicherung wiederherstellen“ spielt sie wieder ein – auch auf einem anderen Gerät
+- In der Android-App öffnet sich beim Export das Teilen-Menü (z. B. „In Dateien speichern“, Drive)
+
+Nicht enthalten sind die Cloud-Funktionen von GoodNotes: KI, Handschrifterkennung, Zusammenarbeit in Echtzeit und Synchronisierung zwischen Geräten.
 
 ## Android-App (APK)
 
-Bei jedem Push auf `main` baut GitHub Actions automatisch eine APK und veröffentlicht sie unter **Releases**:
+Bei jedem Push auf `main` baut GitHub Actions eine APK und veröffentlicht sie unter **Releases**:
 
-1. Auf dem Handy die neueste Release-Seite öffnen: `https://github.com/JonnyThe22nd/jnotes/releases/latest`
+1. Auf dem Handy `https://github.com/JonnyThe22nd/jnotes/releases/latest` öffnen
 2. `jnotes.apk` herunterladen und öffnen
-3. Beim ersten Mal „Installation aus unbekannten Quellen“ für den Browser erlauben
+3. Beim ersten Mal die Installation aus dieser Quelle erlauben
 
-Neue Versionen installieren sich über die alte, die Notizen bleiben erhalten. Exportierte PNGs und PDFs öffnen das Android-Teilen-Menü (z. B. „In Dateien speichern“ oder Drive). Die Zurück-Taste schließt Dialoge und führt zur Bibliothek.
+Neue Versionen installieren sich über die alte, die Notizen bleiben erhalten.
 
-Die App wird mit [Capacitor](https://capacitorjs.com) gebaut. Die Web-App wird dafür nach `www/` kopiert (`npm run build`) und in das Android-Projekt unter `android/` übernommen (`npx cap sync android`). Lokal bauen (Android Studio oder Android SDK + JDK 21 nötig):
+**Signatur:** Der Schlüssel `android/app/jnotes.keystore` liegt bewusst im Repo, damit jeder Build gleich signiert ist. Für eine Veröffentlichung (z. B. Play Store) einen eigenen Schlüssel als Repository-Secrets hinterlegen: `JNOTES_KEYSTORE_BASE64`, `JNOTES_KEYSTORE_PASSWORD`, `JNOTES_KEY_ALIAS`, `JNOTES_KEY_PASSWORD`. Ein Schlüsselwechsel erfordert einmal Deinstallieren – vorher eine Sicherung erstellen.
+
+## Web-App
+
+Alles läuft direkt im Browser, ohne Build-Schritt. Für Installation und Offline-Betrieb über HTTPS ausliefern, z. B. mit GitHub Pages (Settings → Pages → Branch `main`, Ordner `/`). Lokal:
 
 ```sh
-npm ci
-npm run sync
-cd android && ./gradlew assembleRelease
+python3 -m http.server 8000   # dann http://localhost:8000
 ```
-
-**Signatur:** Der Schlüssel `android/app/jnotes.keystore` liegt bewusst im Repo, damit jeder Build gleich signiert ist und Updates sich installieren lassen. Er ist damit öffentlich – das reicht für die private Nutzung. Für eine Veröffentlichung (z. B. Play Store) einen eigenen Schlüssel erzeugen und als Repository-Secrets hinterlegen: `JNOTES_KEYSTORE_BASE64` (Keystore als Base64), `JNOTES_KEYSTORE_PASSWORD`, `JNOTES_KEY_ALIAS`, `JNOTES_KEY_PASSWORD`. Der Workflow nimmt dann automatisch diesen. Achtung: Ein Wechsel des Schlüssels erfordert einmal Deinstallieren – vorher Notizbücher als PDF sichern.
-
-## Speicherung
-
-Notizen werden im Browser gespeichert (`localStorage`) – also pro Gerät und Browser. Browserdaten löschen entfernt auch die Notizen; für Sicherungen das Notizbuch als PDF exportieren.
 
 ## Aufbau
 
-| Datei | Zweck |
+| Pfad | Inhalt |
 | --- | --- |
-| `index.html` | Die komplette App (HTML, CSS, JavaScript) |
-| `manifest.webmanifest` | App-Name, Farben und Icons für die Installation |
-| `sw.js` | Service Worker für den Offline-Betrieb |
-| `icon*.png`, `icon.svg` | App-Icons |
-| `vendor/jspdf.umd.min.js` | jsPDF für den PDF-Export (funktioniert so auch offline) |
-| `android/` | Android-Projekt (Capacitor) |
-| `assets/logo.png` | Vorlage für Android-Icons und Startbildschirm |
-| `.github/workflows/android.yml` | Baut die APK und veröffentlicht sie als Release |
+| `index.html`, `css/app.css` | Oberfläche |
+| `js/engine.js` | Zeichenfläche: Kamera, Gesten, Rendering mit Culling, Schnappschuss beim Zoomen, Auswahl, Rückgängig |
+| `js/items.js` | Objektmodell: Striche, Text, Haftnotizen, Formen, Verbinder, Bilder, Tape – Zeichnen, Treffer, Transformationen, Formerkennung |
+| `js/tools.js` | Werkzeuge |
+| `js/editor.js` | Editor-Oberfläche, Menüs, Minikarte, Seitenverwaltung |
+| `js/library.js` | Bibliothek |
+| `js/store.js` | IndexedDB-Speicher, Bilder, Elemente, Sicherung, Übernahme aus Version 1 |
+| `js/templates.js` | Papiervorlagen, Whiteboard-Hintergründe und -Vorlagen, Elemente |
+| `js/export.js`, `js/pdfimport.js` | PDF/PNG-Export, PDF-Import |
+| `vendor/` | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (Strichform), [pdf.js](https://mozilla.github.io/pdf.js/), [jsPDF](https://github.com/parallax/jsPDF) |
+| `fonts/` | Figtree und Caveat (lokal, damit alles offline funktioniert) |
+| `android/`, `capacitor.config.json` | Android-Projekt ([Capacitor](https://capacitorjs.com)) |
+| `.github/workflows/android.yml` | baut die APK und veröffentlicht sie als Release |
 
-Seiten sind 1000 × 1414 Einheiten groß (A4-Verhältnis). Striche werden als Punktlisten `[x, y, Druck, …]` gespeichert und bei jeder Bildschirmgröße scharf neu gezeichnet. Der PDF-Export lädt [jsPDF](https://github.com/parallax/jsPDF) erst beim ersten Export.
-
-## Speicherung in der Android-App
-
-Wie im Browser: lokal auf dem Gerät, in der App selbst. Deinstallieren löscht die Notizen.
+Seiten sind 1000 Einheiten breit (A4-Verhältnis), Whiteboards sind eine Seite ohne Grenzen. Gespeichert wird in IndexedDB; Notizen aus Version 1 werden beim ersten Start übernommen.
