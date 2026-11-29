@@ -1,0 +1,17 @@
+{
+  "name": "jnotes",
+  "short_name": "jnotes",
+  "description": "Handschriftliche Notizbücher im Browser – Stift, Textmarker, Radierer, Text und PDF-Export.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f3f0",
+  "theme_color": "#2f5bea",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
