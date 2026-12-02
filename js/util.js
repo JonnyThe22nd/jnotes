@@ -10,6 +10,11 @@ export const r2 = v => Math.round(v * 100) / 100;
 export const safeColor = (c, d = '#1d1d1f') => (/^#[0-9a-f]{6}$/i.test(c) ? c : d);
 export const fmtDate = t => new Date(t || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 export const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+export function capPlugin(name) {
+  const C = window.Capacitor;
+  if (!isNative) return null;
+  return (C.Plugins && C.Plugins[name]) || (C.registerPlugin ? C.registerPlugin(name) : null);
+}
 export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -63,16 +68,20 @@ export function toast(msg, ms = 2800) {
 
 // ---------- Modal ----------
 const modalStack = [];
-export function modal(html, mount, { wide = false, cls = '' } = {}) {
+export function modal(html, mount, { wide = false, cls = '', onClose = null } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'modal';
   wrap.innerHTML = `<div class="sheet${wide ? ' wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`;
   document.body.appendChild(wrap);
   const sheet = wrap.firstElementChild;
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     const i = modalStack.indexOf(close);
     if (i >= 0) modalStack.splice(i, 1);
     wrap.remove();
+    if (onClose) onClose();
   };
   modalStack.push(close);
   wrap.addEventListener('click', e => { if (e.target === wrap) close(); });

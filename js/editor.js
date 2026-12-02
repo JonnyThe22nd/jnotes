@@ -2,8 +2,9 @@
 import { $, $$, uid, esc, ic, toast, modal, confirmBox, promptBox, popover, closePopover, menu, pickFile, clamp, isNative, r1, plural } from './util.js';
 import { lib, saveLibrary, touchDoc, getPage, putPage, newPage, deletePage, duplicatePage, flushAll, importImage, listElements, saveElement, deleteElement, PAGE_SIZES } from './store.js';
 import { Engine } from './engine.js';
-import { makeTools, tint, isLightColor } from './tools.js';
-import { SIZES, cloneItems, contentBounds, pageIndex, frame, textLayout, stickyLayout, labelLayout, fontStr, transformItem, T, bbox, drawItem, inkPath, lineGeom } from './items.js';
+import { makeTools, tint, isLightColor, recToItem, arrowheadTarget } from './tools.js';
+import { recognizeStrokes, lineToText, linesToText, findAppendTarget, appendText, isWritingInk, inkErrorText, hasNativeInk, inkModelStatus, downloadInkModel } from './recognize.js';
+import { SIZES, cloneItems, contentBounds, pageIndex, frame, textLayout, stickyLayout, labelLayout, fontStr, transformItem, T, bbox, drawItem, inkPath, lineGeom, recognize } from './items.js';
 import { TEMPLATES, PAPER_COLORS, PAPER_NAMES, BOARD_BG, BOARD_TEMPLATES, BUILTIN_ELEMENTS, STICKY_COLORS, SIZE_NAMES } from './templates.js';
 import { exportDocPDF, exportPagePNG, exportItemsPNG, boardThumb, drawItemsThumb, drawPageThumb } from './export.js';
 import { pdfToPages } from './pdfimport.js';
@@ -21,6 +22,7 @@ const TOOLBAR = [
 ];
 const KEYMAP = Object.fromEntries(TOOLBAR.map(([t, , k]) => [k.toLowerCase(), t]));
 const SHAPES = [
+  ['free', 'Freihand – wird begradigt', 'M3.5 16.5c2-8 4.5-10 6.5-4s3.5 6 5.5 0 3-7 5-4.5'],
   ['rect', 'Rechteck', 'M4 6h16v12H4z'], ['rrect', 'Abgerundet', 'M8 6h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z'],
   ['ellipse', 'Ellipse', 'M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z'], ['triangle', 'Dreieck', 'M12 5l8.5 14h-17z'],
   ['diamond', 'Raute', 'M12 3.5l8.5 8.5-8.5 8.5L3.5 12z'], ['hexagon', 'Sechseck', 'M8 4.5h8l4 7.5-4 7.5H8l-4-7.5z'],
@@ -102,6 +104,7 @@ export async function closeEditor({ fromHistory = false } = {}) {
   if (!doc) return;
   finishEdit();
   closePopover();
+  if (pend) { try { await flushPending(); } catch (_) { /* ok */ } }
   E.clearSelection();
   const d = doc;
   if (d.type === 'board') {
@@ -141,6 +144,7 @@ const curL = () => E.L[E.currentPage()];
 // ---------- Werkzeuge ----------
 function setTool(t, silent = false) {
   if (editing) finishEdit();
+  if (pend && t !== 'pen' && t !== 'pencil') flushPending();
   if (t !== 'lasso' && E) E.clearSelection();
   if (t === 'eyedrop') prevTool = tool;
   if (tools[tool] && tools[tool].cancel && E && !silent) tools[tool].cancel(E);
@@ -181,8 +185,8 @@ function renderOpts() {
   const t = tool, s = ts()[t];
   let h = '';
   switch (t) {
-    case 'pen': h = seg('style', [['fountain', 'Füller'], ['ball', 'Kugelschreiber'], ['brush', 'Pinsel']], s.style) + sep + colorRow(t) + sep + sizeRow(t); break;
-    case 'pencil': h = colorRow(t) + sep + sizeRow(t); break;
+    case 'pen': h = seg('style', [['fountain', 'Füller'], ['ball', 'Kugelschreiber'], ['brush', 'Pinsel']], s.style) + sep + colorRow(t) + sep + sizeRow(t) + sep + inkChips(); break;
+    case 'pencil': h = colorRow(t) + sep + sizeRow(t) + sep + inkChips(); break;
     case 'hl': h = colorRow(t) + sep + sizeRow(t) + sep + `<button class="chip" data-o="straight" aria-pressed="${!!s.straight}">Gerade Linie</button>`; break;
     case 'eraser': h = seg('mode', [['stroke', 'Ganzer Strich'], ['partial', 'Teilweise'], ['hl', 'Nur Textmarker']], s.mode) + sep + sizeRow(t); break;
     case 'lasso':
@@ -206,6 +210,8 @@ function renderOpts() {
   }
   $('#e-opts').innerHTML = h;
 }
+const inkChips = () => `<button class="chip" data-o="autotext" aria-pressed="${!!lib.settings.autoText}" title="Nach einer kurzen Schreibpause wird Handschrift zu Text">${ic('text')}Schrift → Text</button>` +
+  `<button class="chip" data-o="shapehold" aria-pressed="${!!lib.settings.shapeHold}" title="Form zeichnen und am Ende kurz halten">${ic('shape')}Formen erkennen</button>`;
 function setToolColor(c) {
   const t = tool === 'eyedrop' ? prevTool : tool;
   if (!PALETTE[t]) return;
@@ -236,6 +242,11 @@ function onOptsClick(e) {
     case 'paste': paste(); return;
     case 'tapes': setAllTapes(v === '1'); return;
     case 'custom': return;
+    case 'autotext': toggleAutoText(); return;
+    case 'shapehold':
+      lib.settings.shapeHold = !lib.settings.shapeHold; saveLibrary(); renderOpts();
+      toast(lib.settings.shapeHold ? 'Form zeichnen und am Ende kurz halten – sie wird begradigt' : 'Formerkennung beim Halten aus', 2200);
+      return;
   }
   saveLibrary();
   renderOpts();
@@ -247,6 +258,7 @@ function onOptsChange(e) { if (e.target.dataset.o === 'custom') { setToolColor(e
 const api = {
   settings: () => lib.settings,
   toast,
+  inkAdded: (L, it) => inkAdded(L, it),
   editText: (L, it, isNew) => editText(L, it, isNew),
   toggleTape(L, t) { E.commit(L, L.page.items.map(x => (x === t ? { ...t, open: !t.open } : x))); },
   emptyTap() { },
@@ -370,6 +382,8 @@ function renderSelMenu() {
     ['color', 'Farbe', 'palette'],
     items.some(i => i.t === 'shape') && ['fill', 'Füllung', 'fill'],
     items.some(i => i.t === 'line') && ['line', 'Linie', 'conn'],
+    items.some(isWritingInk) && ['totext', 'In Text', 'text'],
+    items.some(isWritingInk) && ['straight', 'Begradigen', 'shape'],
     ['cut', 'Ausschneiden', 'cut'], ['copy', 'Kopieren', 'copy'], ['dup', 'Duplizieren', 'dup'],
     ['front', 'Nach vorn', 'front'], ['back', 'Nach hinten', 'backward'],
     ['elem', 'Als Element', 'element'], ['share', 'Als Bild', 'share'], ['del', 'Löschen', 'trash'],
@@ -418,6 +432,8 @@ function onSelMenuClick(e) {
     case 'line': linePop(b); break;
     case 'elem': saveAsElement(items); break;
     case 'share': exportItemsPNG(items, doc.name + ' – Auswahl').catch(() => toast('Export fehlgeschlagen')); break;
+    case 'totext': convertSelToText(); break;
+    case 'straight': straightenSel(); break;
   }
 }
 function copySel() {
@@ -868,6 +884,120 @@ function boardTemplateModal() {
     sh.querySelectorAll('canvas').forEach((cv, i) => drawItemsThumb(cv, made[i], 10));
     sh.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; close(); insertItems(made[list.findIndex(([k]) => k === b.dataset.k)]); });
   }, { wide: true });
+}
+
+// ---------- Handschrift -> Text, Formen begradigen ----------
+let pend = null, lastErr = 0;
+function inkError(e) {
+  if (Date.now() - lastErr < 8000) return;
+  lastErr = Date.now();
+  toast(inkErrorText(e), 4000);
+}
+async function toggleAutoText() {
+  lib.settings.autoText = !lib.settings.autoText;
+  saveLibrary();
+  renderOpts();
+  if (!lib.settings.autoText) { toast('Schrift → Text aus', 1500); return; }
+  toast('Schreib einfach – nach einer kurzen Pause wird Text daraus. Rückgängig holt die Handschrift zurück.', 4200);
+  if (hasNativeInk()) {
+    const st = await inkModelStatus();
+    if (st.native && !st.downloaded && !st.error) downloadInkModel().catch(inkError);
+  }
+}
+function inkAdded(L, it) {
+  if (!lib.settings.autoText || it.k === 'hl') return;
+  if (pend && pend.pid !== L.page.id) flushPending();
+  if (!pend) pend = { pid: L.page.id, ids: new Set(), timer: 0 };
+  pend.ids.add(it.id);
+  clearTimeout(pend.timer);
+  pend.timer = setTimeout(() => flushPending(), 1100);
+}
+async function flushPending() {
+  const p = pend;
+  pend = null;
+  if (!p) return;
+  clearTimeout(p.timer);
+  let L = E.entryOf(p.pid);
+  if (!L) return;
+  const strokes = L.page.items.filter(it => p.ids.has(it.id));
+  if (!strokes.length) return;
+  let lines;
+  try { lines = await recognizeStrokes(strokes); } catch (e) { inkError(e); return; }
+  L = E.entryOf(p.pid);
+  if (!L || !doc) return;
+  const alive = new Set(L.page.items.filter(it => p.ids.has(it.id)).map(it => it.id));
+  if (!alive.size) return;
+  const f = ts().text.f || 'sans';
+  let next = L.page.items;
+  let n = 0;
+  for (const line of lines) {
+    if (!line.text || !line.strokes.every(sk => alive.has(sk.id))) continue;
+    const ids = new Set(line.strokes.map(sk => sk.id));
+    const t = lineToText(line, { c: line.strokes[0].c, f });
+    next = next.filter(it => !ids.has(it.id));
+    const tgt = findAppendTarget(next, t);
+    next = tgt ? next.map(x => (x === tgt ? appendText(tgt, t) : x)) : [...next, t];
+    n++;
+  }
+  if (n) E.commit(L, next);
+}
+async function convertSelToText() {
+  const L = E.sel.L;
+  const strokes = E.selItems().filter(isWritingInk);
+  if (!strokes.length) return;
+  toast('Handschrift wird erkannt …', 6000);
+  let lines;
+  try { lines = await recognizeStrokes(strokes); } catch (e) { toast(inkErrorText(e), 4000); return; }
+  const text = lines.map(l => l.text).filter(Boolean).join('\n');
+  toast(text ? 'Erkannt' : 'Nichts erkannt', 1000);
+  const single = lines.length === 1 && lines[0].candidates.length > 1;
+  modal(`<h2>Erkannter Text</h2>
+    <textarea class="recta" rows="${Math.min(8, Math.max(2, lines.length + 1))}" aria-label="Erkannter Text">${esc(text)}</textarea>
+    ${single ? `<p class="lab">Alternativen</p><div class="chips">${lines[0].candidates.slice(0, 6).map((c, i) => `<button class="chip" data-alt="${i}">${esc(c)}</button>`).join('')}</div>` : ''}
+    <div class="row"><button class="ghost" data-close>Abbrechen</button><button class="ghost" data-copy>${ic('copy')}Kopieren</button><button class="pri" data-ok>Als Text einsetzen</button></div>`, (sh, close) => {
+    const ta = sh.querySelector('textarea');
+    sh.addEventListener('click', async e => {
+      const alt = e.target.closest('[data-alt]');
+      if (alt) { ta.value = lines[0].candidates[+alt.dataset.alt]; return; }
+      if (e.target.closest('[data-copy]')) {
+        try { await navigator.clipboard.writeText(ta.value); toast('Kopiert', 1200); } catch (_) { ta.select(); toast('Text markiert – jetzt kopieren', 1800); }
+        return;
+      }
+      if (e.target.closest('[data-ok]')) {
+        const v = ta.value.trim();
+        if (!v) { close(); return; }
+        const ids = new Set(strokes.map(sk => sk.id));
+        const item = linesToText(lines.filter(l => l.text).length ? lines.filter(l => l.text) : lines, v, { c: strokes[0].c, f: ts().text.f || 'sans' });
+        const cur = E.entryOf(L.page.id) || L;
+        E.commit(cur, [...cur.page.items.filter(it => !ids.has(it.id)), item]);
+        E.select(cur, [item.id]);
+        close();
+      }
+    });
+    setTimeout(() => ta.focus(), 60);
+  });
+}
+function straightenSel() {
+  const L = E.sel.L, sel = E.selItems();
+  let items = L.page.items, n = 0;
+  const keep = [];
+  for (const it of sel) {
+    if (!isWritingInk(it)) { keep.push(it.id); continue; }
+    const r = recognize(it.p);
+    if (!r) { keep.push(it.id); continue; }
+    const others = items.filter(x => x.id !== it.id);
+    const head = arrowheadTarget(others, r, pageIndex(others));
+    if (head) { items = others.map(x => (x.id === head.it.id ? { ...x, [head.key]: 1 } : x)); n++; continue; }
+    const ni = recToItem(r, { c: it.c, w: it.w });
+    ni.id = it.id;
+    items = items.map(x => (x.id === it.id ? ni : x));
+    keep.push(ni.id);
+    n++;
+  }
+  if (!n) { toast('Keine Formen erkannt'); return; }
+  E.commit(L, items);
+  E.select(L, keep.filter(id => items.some(x => x.id === id)));
+  toast(`${plural(n, 'Form', 'Formen')} begradigt`, 1500);
 }
 
 // ---------- Tastatur ----------

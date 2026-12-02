@@ -209,3 +209,9 @@ h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.05; margin: 4px 0 0; font
 #toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 76px); transform: translate(-50%, 16px); background: #1d1d1f; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; z-index: 40; width: max-content; max-width: calc(100% - 32px); text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.fld select { display: block; width: 100%; margin-top: 6px; height: 46px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 0 10px; font: 16px Figtree, system-ui, sans-serif; }
+.sheet .fld { margin-top: 8px; }
+.inkst { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin: 6px 0 4px; }
+.recta { display: block; width: 100%; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 12px; font: 18px/1.45 Figtree, system-ui, sans-serif; resize: vertical; -webkit-user-select: text; user-select: text; }
+.sheet .chips { margin-top: 4px; }

@@ -15,6 +15,15 @@ Die unendliche Fläche für Mindmaps, Diagramme und Brainstorming:
 - **Haftnotizen** in sechs Farben; die Schrift passt sich automatisch an
 - **Notizbuch in Whiteboard umwandeln**: alle Seiten landen nebeneinander auf einer Fläche
 
+## Schrifterkennung und Formen begradigen
+
+- **Schrift → Text**: Schalter in der Stift-Leiste. Einfach schreiben – nach einer kurzen Pause wird die Handschrift zu getipptem Text an derselben Stelle, in passender Größe und Farbe. Wer auf derselben Zeile weiterschreibt, ergänzt den vorhandenen Text. Rückgängig holt die Handschrift zurück.
+- **Lasso → „In Text“** wandelt eine Auswahl um, mit Vorschau, Alternativen zum Antippen und „Kopieren“. Mehrere Zeilen werden automatisch getrennt erkannt.
+- **Erkennung auf dem Gerät**: In der Android-App erkennt [ML Kit Digital Ink Recognition](https://developers.google.com/ml-kit/vision/digital-ink-recognition) offline. Das Sprachmodell (ca. 20 MB) wird beim ersten Gebrauch einmalig geladen; Sprache wählbar in den Einstellungen.
+- **Im Browser** gibt es keine Erkennung auf dem Gerät; dort kann jnotes nach ausdrücklicher Zustimmung Googles Handschrift-Dienst nutzen.
+- **Formen begradigen**: Im Formen-Werkzeug ist „Freihand“ voreingestellt – Form grob zeichnen, beim Loslassen wird sie sauber. Erkannt werden Linien (rasten bei 0°/45°/90° ein), Pfeile in einem Zug, Pfeilspitzen, die nachträglich als „V“ an ein Linienende gezeichnet werden, Rechtecke und Quadrate (auch gedreht), Kreise und Ellipsen, Dreiecke, Rauten, Vielecke und eckige Linienzüge.
+- Mit dem Stift: Form zeichnen und am Ende kurz halten. Bereits Gezeichnetes: Lasso → „Begradigen“.
+
 ## Werkzeuge
 
 | Werkzeug | Was es kann |
@@ -59,7 +68,7 @@ Ordner (auch verschachtelt, farbig), Favoriten, Filter (Notizbücher/Whiteboards
 - **Sicherung**: Einstellungen → „Sicherung erstellen“ speichert alles (inkl. Bilder und Elemente) als eine JSON-Datei; „Sicherung wiederherstellen“ spielt sie wieder ein – auch auf einem anderen Gerät
 - In der Android-App öffnet sich beim Export das Teilen-Menü (z. B. „In Dateien speichern“, Drive)
 
-Nicht enthalten sind die Cloud-Funktionen von GoodNotes: KI, Handschrifterkennung, Zusammenarbeit in Echtzeit und Synchronisierung zwischen Geräten.
+Nicht enthalten sind die Cloud-Funktionen von GoodNotes: KI-Assistent, Zusammenarbeit in Echtzeit und Synchronisierung zwischen Geräten.
 
 ## Android-App (APK)
 
@@ -93,7 +102,9 @@ python3 -m http.server 8000   # dann http://localhost:8000
 | `js/library.js` | Bibliothek |
 | `js/store.js` | IndexedDB-Speicher, Bilder, Elemente, Sicherung, Übernahme aus Version 1 |
 | `js/templates.js` | Papiervorlagen, Whiteboard-Hintergründe und -Vorlagen, Elemente |
+| `js/recognize.js` | Handschrift → Text: Zeilen bilden, erkennen, Textobjekte setzen |
 | `js/export.js`, `js/pdfimport.js` | PDF/PNG-Export, PDF-Import |
+| `android/app/src/main/java/…/InkPlugin.java` | natives Plugin für ML Kit Digital Ink |
 | `vendor/` | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (Strichform), [pdf.js](https://mozilla.github.io/pdf.js/), [jsPDF](https://github.com/parallax/jsPDF) |
 | `fonts/` | Figtree und Caveat (lokal, damit alles offline funktioniert) |
 | `android/`, `capacitor.config.json` | Android-Projekt ([Capacitor](https://capacitorjs.com)) |

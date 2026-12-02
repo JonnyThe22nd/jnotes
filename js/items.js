@@ -69,6 +69,7 @@ export function pageIndex(items) {
 
 // ---------- Text ----------
 const mctx = document.createElement('canvas').getContext('2d');
+export const measureText = (text, font) => { mctx.font = font; return mctx.measureText(text).width; };
 export const fontStr = (s, f = 'sans', b = false) => `${b ? 700 : 500} ${s}px ${FONTS[f] || FONTS.sans}`;
 export function wrapLines(text, font, maxW) {
   mctx.font = font;
@@ -639,39 +640,67 @@ export function splitInk(it, x, y, r) {
 }
 
 // ---------- Formerkennung ----------
-function rdp(pts, eps) {
-  if (pts.length < 3) return pts.slice();
-  let md = 0, mi = 0;
-  const [a, b] = [pts[0], pts[pts.length - 1]];
-  for (let i = 1; i < pts.length - 1; i++) { const d = segDist(pts[i][0], pts[i][1], a[0], a[1], b[0], b[1]); if (d > md) { md = d; mi = i; } }
-  if (md > eps) { const l = rdp(pts.slice(0, mi + 1), eps), r = rdp(pts.slice(mi), eps); return l.slice(0, -1).concat(r); }
-  return [a, b];
+function rdpIdx(pts, eps, lo = 0, hi = pts.length - 1, out = null) {
+  if (!out) out = [lo];
+  let md = 0, mi = -1;
+  const a = pts[lo], b = pts[hi];
+  for (let i = lo + 1; i < hi; i++) { const d = segDist(pts[i][0], pts[i][1], a[0], a[1], b[0], b[1]); if (d > md) { md = d; mi = i; } }
+  if (md > eps && mi > 0) { rdpIdx(pts, eps, lo, mi, out); rdpIdx(pts, eps, mi, hi, out); }
+  else out.push(hi);
+  return out;
 }
+const rdp = (pts, eps) => [...new Set(rdpIdx(pts, eps))].map(i => pts[i]);
 const angleAt = (p, q, r) => {
   const a1 = Math.atan2(q[1] - p[1], q[0] - p[0]), a2 = Math.atan2(r[1] - q[1], r[0] - q[0]);
   let d = Math.abs(a2 - a1);
   if (d > Math.PI) d = 2 * Math.PI - d;
   return d; // Abknickwinkel (0 = gerade weiter)
 };
+function maxDev(pts, a, b) { let m = 0; for (const q of pts) m = Math.max(m, segDist(q[0], q[1], a[0], a[1], b[0], b[1])); return m; }
+// Linien rasten bei 0°, 45°, 90° … ein
+function snapAngle(a, b) {
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), st = Math.PI / 4, sn = Math.round(ang / st) * st;
+  if (Math.abs(ang - sn) > 0.1) return [a, b];
+  const d = dist(a[0], a[1], b[0], b[1]);
+  return [a, [a[0] + Math.cos(sn) * d, a[1] + Math.sin(sn) * d]];
+}
+function recognizeOpen(pts, diag) {
+  const first = pts[0], last = pts[pts.length - 1];
+  if (maxDev(pts, first, last) < Math.max(diag * 0.075, 3)) { const [a, b] = snapAngle(first, last); return { k: 'line', a, b }; }
+  // Pfeil in einem Zug: gerader Schaft bis zur Spitze, danach kurze Haken
+  let iT = 0, dT = 0;
+  pts.forEach((q, i) => { const d = dist(q[0], q[1], first[0], first[1]); if (d > dT) { dT = d; iT = i; } });
+  const tip = pts[iT], main = pts.slice(0, iT + 1), rest = pts.slice(iT);
+  if (main.length >= 3 && rest.length >= 3 && maxDev(main, first, tip) < Math.max(dT * 0.08, 4)) {
+    let ext = 0;
+    for (const q of rest) ext = Math.max(ext, dist(q[0], q[1], tip[0], tip[1]));
+    if (ext > dT * 0.07 && ext < dT * 0.5) { const [a, b] = snapAngle(first, tip); return { k: 'line', a, b, bh: 1 }; }
+  }
+  // Linienzug aus wenigen geraden Stücken (Winkel, Zickzack, Haken)
+  const idx = [...new Set(rdpIdx(pts, diag * 0.06))];
+  let V = idx.map(i => ({ i, p: pts[i] }));
+  for (let k = 1; k < V.length - 1;) { if (angleAt(V[k - 1].p, V[k].p, V[k + 1].p) < 0.3) V.splice(k, 1); else k++; }
+  if (V.length < 3 || V.length > 6) return null;
+  for (let k = 1; k < V.length; k++) {
+    const a = V[k - 1], b = V[k], L = dist(a.p[0], a.p[1], b.p[0], b.p[1]);
+    if (maxDev(pts.slice(a.i, b.i + 1), a.p, b.p) > L * 0.07 + 2.5) return null; // gebogen, nicht eckig
+  }
+  return { k: 'polyline', pts: V.map(v => v.p) };
+}
 export function recognize(p) {
   const pts = [];
   for (let i = 0; i < p.length; i += 3) pts.push([p[i], p[i + 1]]);
-  if (pts.length < 5) return null;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
-  pts.forEach(([x, y], i) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i) len += dist(x, y, ...pts[i - 1]); });
+  if (pts.length < 4) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const w = x1 - x0, h = y1 - y0, diag = Math.hypot(w, h);
   if (diag < 14) return null;
   const first = pts[0], last = pts[pts.length - 1];
-  const closed = dist(...first, ...last) < Math.max(diag * 0.25, 12);
-  if (!closed) {
-    let md = 0;
-    for (const q of pts) md = Math.max(md, segDist(q[0], q[1], first[0], first[1], last[0], last[1]));
-    if (md < Math.max(diag * 0.08, 3)) return { k: 'line', a: first, b: last };
-    return null;
-  }
+  const closed = dist(first[0], first[1], last[0], last[1]) < Math.max(diag * 0.25, 12);
+  if (!closed) return recognizeOpen(pts, diag);
   // Ecken finden
   let V = rdp(pts, diag * 0.07);
-  if (dist(...V[0], ...V[V.length - 1]) < diag * 0.25) V.pop();
+  if (V.length > 1 && dist(...V[0], ...V[V.length - 1]) < diag * 0.25) V.pop();
   let changed = true;
   while (changed && V.length > 3) {
     changed = false;
@@ -684,8 +713,14 @@ export function recognize(p) {
   let err = 0;
   for (const [x, y] of pts) err += Math.abs(Math.sqrt(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2) - 1);
   err /= pts.length;
+  const poly = () => ({ k: 'poly', x: x0, y: y0, w, h, pts: V.flatMap(([x, y]) => [(x - x0) / (w || 1), (y - y0) / (h || 1)]) });
+  const near = (a, b) => Math.abs(a - b) / Math.max(a, b) < 0.1;
   if (V.length === 3 && err > 0.08) {
-    return { k: 'poly', x: x0, y: y0, w, h, pts: V.flatMap(([x, y]) => [(x - x0) / (w || 1), (y - y0) / (h || 1)]) };
+    // gleichschenkliges Dreieck mit waagerechter Grundseite -> sauberes Dreieck
+    const ys = V.map(v => v[1]).sort((a, b) => a - b);
+    const apex = V.find(v => v[1] === ys[0]);
+    if (Math.abs(ys[1] - ys[2]) < h * 0.12 && Math.abs(apex[0] - cx) < w * 0.12) return { k: 'triangle', x: x0, y: y0, w, h, rot: 0 };
+    return poly();
   }
   if (V.length === 4 && err > 0.08) {
     const right = V.every((q, i) => Math.abs(angleAt(V[(i + 3) % 4], q, V[(i + 1) % 4]) - Math.PI / 2) < 0.4);
@@ -693,16 +728,25 @@ export function recognize(p) {
       const e1 = Math.atan2(V[1][1] - V[0][1], V[1][0] - V[0][0]);
       let rot = ((e1 % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
       if (rot > Math.PI / 4) rot -= Math.PI / 2;
-      if (Math.abs(rot) < 0.2) return { k: 'rect', x: x0, y: y0, w, h, rot: 0 };
-      const mx = V.reduce((s, q) => s + q[0], 0) / 4, my = V.reduce((s, q) => s + q[1], 0) / 4;
+      if (Math.abs(rot) < 0.2) {
+        if (near(w, h)) { const s = (w + h) / 2; return { k: 'rect', x: cx - s / 2, y: cy - s / 2, w: s, h: s, rot: 0 }; }
+        return { k: 'rect', x: x0, y: y0, w, h, rot: 0 };
+      }
+      const mx = V.reduce((s2, q) => s2 + q[0], 0) / 4, my = V.reduce((s2, q) => s2 + q[1], 0) / 4;
       const loc = V.map(q => rotPt(q[0], q[1], mx, my, -rot));
       const lw = Math.max(...loc.map(q => q[0])) - Math.min(...loc.map(q => q[0]));
       const lh = Math.max(...loc.map(q => q[1])) - Math.min(...loc.map(q => q[1]));
       return { k: 'rect', x: mx - lw / 2, y: my - lh / 2, w: lw, h: lh, rot };
     }
-    return { k: 'poly', x: x0, y: y0, w, h, pts: V.flatMap(([x, y]) => [(x - x0) / (w || 1), (y - y0) / (h || 1)]) };
+    // Raute: Ecken liegen an den Seitenmitten des Rahmens
+    const mids = [[cx, y0], [x1, cy], [cx, y1], [x0, cy]];
+    if (mids.every(m => V.some(v => dist(v[0], v[1], m[0], m[1]) < diag * 0.14))) return { k: 'diamond', x: x0, y: y0, w, h, rot: 0 };
+    return poly();
   }
-  if (err < 0.22) return { k: 'ellipse', x: x0, y: y0, w, h, rot: 0 };
+  if (err < 0.22) {
+    if (near(w, h)) { const s = (w + h) / 2; return { k: 'ellipse', x: cx - s / 2, y: cy - s / 2, w: s, h: s, rot: 0 }; }
+    return { k: 'ellipse', x: x0, y: y0, w, h, rot: 0 };
+  }
   return null;
 }
 

@@ -61,7 +61,7 @@ export const DEFAULT_TOOLS = {
   pencil: { c: '#3a3a3c', w: 1, custom: null },
   hl: { c: '#ffe14d', w: 1, straight: false, custom: null },
   eraser: { mode: 'stroke', w: 1 },
-  shape: { kind: 'rect', c: '#1d1d1f', fill: 'none', w: 1, custom: null },
+  shape: { kind: 'free', c: '#1d1d1f', fill: 'none', w: 1, custom: null },
   conn: { route: 'curved', head: 'end', c: '#1d1d1f', w: 1, custom: null },
   text: { c: '#1d1d1f', s: 1, f: 'sans', b: false, custom: null },
   sticky: { bg: '#fff3a6' },
@@ -70,7 +70,7 @@ export const DEFAULT_TOOLS = {
 };
 export const lib = {
   v: 2, folders: [], docs: [],
-  settings: { penOnly: false, shapeHold: true, scribble: true, minimap: true, sort: 'updated', tools: structuredClone(DEFAULT_TOOLS) },
+  settings: { penOnly: false, shapeHold: true, scribble: true, minimap: true, sort: 'updated', autoText: false, inkLang: 'de-DE', webInk: null, tools: structuredClone(DEFAULT_TOOLS) },
 };
 
 let libTimer = null;

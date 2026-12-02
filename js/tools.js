@@ -20,6 +20,37 @@ export function makeShape(st, x, y, w, h) {
   };
 }
 
+// Erkannte Form (aus items.recognize) in ein Objekt umwandeln
+export function recToItem(r, { c, w, fc = 'none', sw, lc } = {}) {
+  if (r.k === 'line') {
+    return { id: uid(), t: 'line', a: { x: r1(r.a[0]), y: r1(r.a[1]) }, b: { x: r1(r.b[0]), y: r1(r.b[1]) }, route: 'straight', c, w: sw ?? Math.max(1.5, w * 1.6), ah: r.ah ? 1 : 0, bh: r.bh ? 1 : 0 };
+  }
+  if (r.k === 'polyline') {
+    const p = [];
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, ay] = r.pts[i - 1], [bx, by] = r.pts[i], n = Math.max(2, Math.ceil(dist(ax, ay, bx, by) / 6));
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) p.push(r1(ax + (bx - ax) * k / n), r1(ay + (by - ay) * k / n), 0.5);
+    }
+    return { id: uid(), t: 'ink', k: 'pen', style: 'ball', c, w: sw ? sw / 2 : w, sp: false, p };
+  }
+  return { id: uid(), t: 'shape', k: r.k, x: r1(r.x), y: r1(r.y), w: r1(Math.max(r.w, 12)), h: r1(Math.max(r.h, 12)), rot: r.rot || 0, pts: r.pts, sc: c, fc, sw: sw ?? Math.max(2, w * 1.3), v: '', s: 24, lc };
+}
+// Ein gezeichnetes „V“ an einem Linienende wird zur Pfeilspitze dieser Linie
+export function arrowheadTarget(items, r, idx) {
+  if (!r || r.k !== 'polyline' || r.pts.length !== 3) return null;
+  const [a, m, b] = r.pts, leg = (dist(...a, ...m) + dist(...b, ...m)) / 2;
+  let best = null, bd = Math.max(18, leg * 0.7);
+  for (const it of items) {
+    if (it.t !== 'line') continue;
+    const g = lineGeom(it, idx);
+    for (const [k, P] of [['bh', g.B], ['ah', g.A]]) {
+      const d = dist(P.x, P.y, m[0], m[1]);
+      if (d < bd) { bd = d; best = { it, key: k }; }
+    }
+  }
+  return best;
+}
+
 function drawAnchors(c, it, z) {
   for (const [u, v] of [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]) {
     const a = anchorWorld(it, u, v);
@@ -71,9 +102,8 @@ export function makeTools(api) {
         } else {
           const r = recognize(cur.p);
           if (!r) return;
-          if (r.k === 'line') snapped = { line: true, a: r.a };
-          else snapped = { shape: { id: uid(), t: 'shape', k: r.k, x: r1(r.x), y: r1(r.y), w: r1(Math.max(r.w, 12)), h: r1(Math.max(r.h, 12)), rot: r.rot || 0, pts: r.pts, sc: cur.c, fc: 'none', sw: Math.max(2, cur.w * 1.3), v: '', s: 24 } };
-          if (snapped.line) cur.p = [r.a[0], r.a[1], 0.5, r.b[0], r.b[1], 0.5];
+          if (r.k === 'line') { snapped = { line: true, r }; cur.p = [r.a[0], r.a[1], 0.5, r.b[0], r.b[1], 0.5]; }
+          else snapped = { shape: recToItem(r, { c: cur.c, w: cur.w }) };
         }
         if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) { /* ok */ }
         E.invalidateLive();
@@ -104,7 +134,7 @@ export function makeTools(api) {
         if (sn && sn.shape) { E.commit(L, [...items, sn.shape]); return; }
         if (sn && sn.line && k !== 'hl') {
           const n = it.p.length;
-          const line = { id: uid(), t: 'line', a: { x: it.p[0], y: it.p[1] }, b: { x: it.p[n - 3], y: it.p[n - 2] }, route: 'straight', c: it.c, w: Math.max(1.5, it.w * 1.6), ah: 0, bh: 0 };
+          const line = { id: uid(), t: 'line', a: { x: it.p[0], y: it.p[1] }, b: { x: it.p[n - 3], y: it.p[n - 2] }, route: 'straight', c: it.c, w: Math.max(1.5, it.w * 1.6), ah: 0, bh: sn.r && sn.r.bh ? 1 : 0 };
           E.commit(L, [...items, line]);
           return;
         }
@@ -113,6 +143,7 @@ export function makeTools(api) {
           if (victims.size) { E.commit(L, items.filter(x => !victims.has(x.id))); api.toast('Weggekritzelt – Rückgängig holt es zurück'); return; }
         }
         E.commit(L, [...items, it], { onTop: it });
+        if (api.inkAdded) api.inkAdded(L, it);
       },
       cancel(E) {
         clearTimeout(holdT);
@@ -227,7 +258,7 @@ export function makeTools(api) {
       this.L = P.L;
       this.path = [[P.x, P.y]];
       this.tap0 = [P.sx, P.sy];
-      this.wasSelected = null;
+      this.far = 0;
       return true;
     },
     begin(h, P, E) {
@@ -252,6 +283,7 @@ export function makeTools(api) {
     },
     move(P, E) {
       if (this.mode === 'lasso') {
+        this.far = Math.max(this.far, dist(P.sx, P.sy, ...this.tap0));
         const l = this.path[this.path.length - 1];
         if (dist(l[0], l[1], P.x, P.y) > 2 / P.z) { this.path.push([P.x, P.y]); E.invalidateLive(); }
         return;
@@ -300,7 +332,7 @@ export function makeTools(api) {
       if (this.mode === 'lasso') {
         const path = this.path, L = this.L;
         this.mode = null; this.path = null;
-        const tap = dist(P.sx, P.sy, ...this.tap0) < 8;
+        const tap = Math.max(this.far, dist(P.sx, P.sy, ...this.tap0)) < 8;
         if (tap) {
           const it = topItemAt(L.page.items, P.x, P.y, 10 / P.z);
           if (it && it.t === 'tape') { api.toggleTape(L, it); E.clearSelection(); }
@@ -354,7 +386,13 @@ export function makeTools(api) {
   // ---------- Formen ----------
   tools.shape = {
     name: 'shape',
-    down(P, E) { if (!P.L) return false; this.L = P.L; this.a = [P.x, P.y]; this.cur = null; return true; },
+    down(P, E) {
+      if (!P.L) return false;
+      this.L = P.L; this.a = [P.x, P.y]; this.cur = null;
+      const s = st().shape;
+      this.free = s.kind === 'free' ? { id: uid(), t: 'ink', k: 'pen', style: 'ball', c: s.c, w: SIZES.shape[s.w] / 2, sp: false, p: [r1(P.x), r1(P.y), 0.5] } : null;
+      return true;
+    },
     build(x, y, shift) {
       const s = st().shape, [ax, ay] = this.a;
       if (s.kind === 'line' || s.kind === 'arrow') {
@@ -367,8 +405,30 @@ export function makeTools(api) {
       if (this.cur) it.id = this.cur.id;
       return it;
     },
-    move(P, E) { this.cur = this.build(P.x, P.y, P.e.shiftKey); E.invalidateLive(); },
+    move(P, E) {
+      if (this.free) {
+        const p = this.free.p, n = p.length;
+        if (dist(p[n - 3], p[n - 2], P.x, P.y) * P.z > 1.5) { p.push(r1(P.x), r1(P.y), 0.5); E.invalidateLive(); }
+        return;
+      }
+      this.cur = this.build(P.x, P.y, P.e.shiftKey); E.invalidateLive();
+    },
+    upFree(P, E) {
+      const s = st().shape, ink = this.free, L = this.L, items = L.page.items;
+      this.free = null;
+      E.invalidateLive();
+      if (ink.p.length < 9) return;
+      const r = recognize(ink.p);
+      const head = arrowheadTarget(items, r, pageIndex(items));
+      if (head) { E.commit(L, items.map(x => (x === head.it ? { ...x, [head.key]: 1 } : x))); return; }
+      if (!r) { E.commit(L, [...items, ink]); api.toast('Keine Form erkannt – als Strich behalten', 1600); return; }
+      const sw = SIZES.shape[s.w];
+      const fc = s.fill === 'none' ? 'none' : s.fill === 'light' ? tint(s.c) : s.c;
+      const it = recToItem(r, { c: s.c, w: sw / 2, sw, fc, lc: s.fill === 'solid' && !isLightColor(s.c) ? '#ffffff' : undefined });
+      E.commit(L, [...items, it]);
+    },
     up(P, E) {
+      if (this.free) return this.upFree(P, E);
       const s = st().shape, [ax, ay] = this.a;
       let it = this.cur;
       const small = !it || dist(ax, ay, P.x, P.y) * P.z < 12;
@@ -379,8 +439,14 @@ export function makeTools(api) {
       this.cur = null;
       E.commit(this.L, [...this.L.page.items, it]);
     },
-    cancel(E) { this.cur = null; E.invalidateLive(); },
-    drawLive(c, E) { if (!this.cur) return; E.setPageTransform(c, this.L); drawItem(c, this.cur, E.env(this.L.page, E.cam.z * E.dpr)); },
+    cancel(E) { this.cur = null; this.free = null; E.invalidateLive(); },
+    drawLive(c, E) {
+      const it = this.free || this.cur;
+      if (!it) return;
+      E.setPageTransform(c, this.L);
+      const env = E.env(this.L.page, E.cam.z * E.dpr);
+      if (this.free) drawInk(c, this.free, env, false); else drawItem(c, it, env);
+    },
   };
 
   // ---------- Verbinder ----------

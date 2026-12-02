@@ -4,7 +4,7 @@ import { boardThumb } from './export.js';
 import { bumpFonts } from './items.js';
 import { initEditor, editorOpen, editorBack, closeEditor } from './editor.js';
 import { initLibrary, renderLibrary, createSamples } from './library.js';
-import { closeTopModal, closePopover, isNative, toast } from './util.js';
+import { closeTopModal, closePopover, isNative, toast, capPlugin } from './util.js';
 
 async function fonts() {
   if (!document.fonts || !document.fonts.load) return;
@@ -15,6 +15,7 @@ async function fonts() {
 async function boot() {
   await fonts();
   const first = await loadLibrary();
+  if (!lib.settings.v3) { lib.settings.v3 = 1; lib.settings.tools.shape.kind = 'free'; saveLibrary(); }
   if (first) {
     const n = await migrateV1();
     createSamples();
@@ -38,8 +39,8 @@ async function boot() {
     if (n) { saveLibrary(); if (!editorOpen()) renderLibrary(); }
   })();
 
-  if (isNative && window.Capacitor.Plugins.App) {
-    const App = window.Capacitor.Plugins.App;
+  const App = capPlugin('App');
+  if (isNative && App) {
     App.addListener('backButton', () => {
       if (closePopover() || closeTopModal()) return;
       if (editorOpen()) { editorBack(); return; }

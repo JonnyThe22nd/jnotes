@@ -2,16 +2,15 @@
 import { getPage, imageReady } from './store.js';
 import { drawPaper, drawBoardBg, isDarkPaper } from './templates.js';
 import { drawItem, pageIndex, contentBounds } from './items.js';
-import { isNative, loadScript, toast, blobToDataURL } from './util.js';
+import { isNative, loadScript, toast, blobToDataURL, capPlugin } from './util.js';
 
 export const safeName = n => (String(n).replace(/[\\/:*?"<>|]/g, '').trim() || 'jnotes').slice(0, 80);
 
 export async function saveBlob(filename, blob) {
   if (isNative) {
-    const P = window.Capacitor.Plugins;
     const data = (await blobToDataURL(blob)).split(',')[1];
-    const w = await P.Filesystem.writeFile({ path: filename, data, directory: 'CACHE' });
-    try { await P.Share.share({ title: filename, dialogTitle: 'Speichern oder teilen', files: [w.uri] }); }
+    const w = await capPlugin('Filesystem').writeFile({ path: filename, data, directory: 'CACHE' });
+    try { await capPlugin('Share').share({ title: filename, dialogTitle: 'Speichern oder teilen', files: [w.uri] }); }
     catch (e) { if (!/cancel/i.test(String(e && e.message))) throw e; }
     return;
   }
