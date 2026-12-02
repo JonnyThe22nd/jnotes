@@ -46,7 +46,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/jnotes.apk"
 
       - uses: actions/upload-artifact@v4
@@ -63,3 +63,18 @@ jobs:
             --title "jnotes $TAG" \
             --notes "Android-App, gebaut aus ${GITHUB_SHA::7}. Auf dem Handy jnotes.apk herunterladen und öffnen." \
             --latest
+
+      - name: Alte Fehlerprotokolle aufräumen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^build-log-' | xargs -r -n1 gh release delete --yes --cleanup-tag || true
+
+      # Bei einem Fehler das Gradle-Protokoll öffentlich ablegen, damit es ohne Anmeldung lesbar ist
+      - name: Fehlerprotokoll veröffentlichen
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f build.log ]; then tail -c 300000 build.log > build-log.txt; else echo "kein Gradle-Protokoll" > build-log.txt; fi
+          gh release create "build-log-${{ github.run_number }}" build-log.txt --prerelease --title "Build-Protokoll ${{ github.run_number }}" --notes "Fehlgeschlagener Build ${GITHUB_SHA::7}"
